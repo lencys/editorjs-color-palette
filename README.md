@@ -21,7 +21,7 @@ npm test
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Open [the native example](http://127.0.0.1:8080/example.html) or [the external example](http://127.0.0.1:8080/example.html?external). Select a word and click **A**. Try several text colors and highlights without reopening the palette. Each click applies immediately. Press **Escape** or click outside to dismiss it. See [example.html](./example.html) for the full setup. Tests use Editor.js 2.30.8 and Chromium. WJ Elements is a development dependency for the external example.
+Open [the native example](http://127.0.0.1:8080/example.html) or [the external example](http://127.0.0.1:8080/example.html?external). Select a word and click **A**. Try several text colors and highlights without reopening the palette. Each click applies immediately. Press **Escape** or click outside to dismiss it. See [example.html](./example.html) for the full setup. Tests use Editor.js 2.30.8 and Chromium. [WJ Elements](https://elements.webjet.sk/) is a development dependency for the external example.
 
 ## Install from GitHub
 
@@ -48,7 +48,7 @@ const editor = new EditorJS({
 
 Set `nativeDropdown: false` on this tool. It returns no native menu items and keeps its sanitizer registered. Other Editor.js inline tools retain their own settings. The host decides whether to hide the whole toolbar.
 
-The following example assumes that WJ Elements has registered `wje-dropdown`, `wje-popup` and `wje-button`.
+The following example assumes that [WJ Elements](https://elements.webjet.sk/) has registered `wje-dropdown`, `wje-popup` and `wje-button`.
 
 ```html
 <wje-dropdown id="colors" placement="bottom-start" portaled>
