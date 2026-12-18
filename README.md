@@ -21,7 +21,7 @@ npm test
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Open [the native example](http://127.0.0.1:8080/example.html) or [the external example](http://127.0.0.1:8080/example.html?external). Select a word, click **A** and choose a swatch. See [example.html](./example.html) for the full setup. Tests use Editor.js 2.30.8 and Chromium. WJ Elements is a development dependency for the external example.
+Open [the native example](http://127.0.0.1:8080/example.html) or [the external example](http://127.0.0.1:8080/example.html?external). Select a word and click **A**. Try several text colors and highlights without reopening the palette. Each click applies immediately. Press **Escape** or click outside to dismiss it. See [example.html](./example.html) for the full setup. Tests use Editor.js 2.30.8 and Chromium. WJ Elements is a development dependency for the external example.
 
 ## Install from GitHub
 
@@ -78,11 +78,11 @@ dropdown.afterClose = () => panel.clear();
 dropdown.append(panel.element);
 ```
 
-Call `capture()` before moving focus. It returns false for an empty selection or a selection outside the editor. For a custom toolbar that already stores selections, supply `getRanges: () => savedRanges` or call `capture(ranges)` with DOM Range objects in document order. Only pass trusted ranges belonging to this editor. An application handling key events during capture can forward palette events to `panel.keydown(event)`.
+Swatch clicks keep the panel open. `onClose` handles Escape. Call `capture()` before moving focus. It returns false for an empty selection or a selection outside the editor. For a custom toolbar that already stores selections, supply `getRanges: () => savedRanges` or call `capture(ranges)` with DOM Range objects in document order. Only pass trusted ranges belonging to this editor. An application handling key events during capture can forward palette events to `panel.keydown(event)`.
 
 ### Host-managed history
 
-By default the panel calls `applyColor(ranges, action, hex)` and dispatches input events. To integrate an existing command stack, supply `onSelect`. The host then owns the edit and undo history.
+By default the panel calls `applyColor(ranges, action, hex)` and dispatches input events. To integrate an existing command stack, supply `onSelect`. The host then owns the edit and undo history. Restore the edited selection or update `getRanges` before returning so the next click targets the same text.
 
 ```js
 const panel = createPalette({
