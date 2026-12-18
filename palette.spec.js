@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 async function select(page, start, end, index = 0) {
   const field = page.locator('.ce-paragraph').nth(index);
-  await field.click();
+  await field.click({ position: { x: 5, y: 8 } });
   await field.press('Home');
   for (let i = 0; i < start; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.down('Shift');
@@ -129,4 +129,31 @@ test('external mode never inserts a native item and rejects stale or outside sel
     return [tool.render(), captured, heading.childElementCount];
   });
   expect(result).toEqual([[], false, 0]);
+});
+
+test('live demo shows the chosen highlight while the word is still selected', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2.30.8/dist/editorjs.mjs',
+    route => route.fulfill({
+      path: resolve('node_modules/@editorjs/editorjs/dist/editorjs.mjs'),
+      contentType: 'text/javascript',
+      headers: { 'Access-Control-Allow-Origin': '*' }
+    }));
+  await page.goto('http://palette.test/index.html');
+  const field = page.locator('.ce-paragraph').nth(2);
+  const panel = page.locator('.ecp-palette:visible');
+  const apply = async (group, color) => {
+    await select(page, 12, 20, 2);
+    expect(await page.evaluate(() => getSelection().toString())).toBe('swatches');
+    await page.locator('[data-item-name="colorPalette"]').click();
+    await panel.locator(`[data-palette="${group}"] [data-color="${color}"]`).click();
+  };
+  await apply('textColor', '#4c6b1f');
+  await apply('backgroundColor', '#ffd5d2');
+  const word = field.locator('span[style^="background-color:"]').filter({ hasText: 'swatches' });
+  await expect(word).toHaveCSS('background-color', 'rgb(255, 213, 210)');
+  await expect(word).toHaveCSS('color', 'rgb(76, 107, 31)');
+  expect(await page.evaluate(() => getSelection().toString())).toBe('swatches');
+  await field.screenshot({ path: test.info().outputPath('selected-highlight.png') });
+  expect(await word.evaluate(el => getComputedStyle(el, '::selection').backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  await expect(page.getByRole('navigation', { name: 'Palette mode' })).toHaveCount(0);
 });

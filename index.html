@@ -4,31 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Color Palette · Editor.js live demo</title>
-  <meta name="description" content="Try text color, highlighting and contrast previews in Editor.js with the native menu or a WJ dropdown.">
+  <meta name="description" content="Try text color, highlighting and contrast previews in Editor.js.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231558bc'/%3E%3Cpath d='M8 24L16 7L24 24M11 18H21' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./palette.css">
   <style>
     * { box-sizing: border-box }
     body { margin: 0; background: #f7f8fb; color: #17233c; font: 16px/1.6 system-ui, sans-serif }
     main { width: min(860px, 92%); margin: 0 auto; padding: 32px 0 48px }
-    header, nav, .bar, footer, .intro { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
-    header, .bar, footer, .intro { justify-content: space-between }
-    header, .bar, footer { font-size: 14px; font-weight: 550 }
+    header, .bar, footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      font-size: 14px; font-weight: 550;
+    }
     header span { display: flex; align-items: center; gap: 10px }
     header span::before { content: ''; width: 23px; height: 23px; border-radius: 6px; background: conic-gradient(#1558bc 25%, #f8e988 0 50%, #cd519d 0 75%, #22a06b 0) }
-    header a, footer a, nav a { text-decoration: none; color: inherit }
+    header a, footer a { text-decoration: none; color: inherit }
     header a:hover, footer a:hover { text-decoration: underline }
-    .intro { margin: 44px 0 22px }
-    h1 { font-size: clamp(36px, 6vw, 56px); letter-spacing: -.055em; line-height: 1.15; margin: 0 }
+    h1 { font-size: clamp(36px, 6vw, 56px); letter-spacing: -.055em; line-height: 1.15; margin: 44px 0 22px }
     h1 span { background: linear-gradient(transparent 62%, #f8e988 62% 92%, transparent) }
-    nav { gap: 3px; border-radius: 11px; background: #e8ebf3; padding: 4px }
-    nav a, .action { font: 600 14px/1.4 system-ui; padding: 9px 14px; border-radius: 8px }
-    nav a[aria-current] { background: white; color: #1558bc; box-shadow: 0 1px 4px #17233c20 }
     .paper { background: white; border: 1px solid #dfe4ee; border-radius: 16px; box-shadow: 0 14px 40px -24px #17233c35 }
     .bar { min-height: 68px; padding: 14px 24px; border-bottom: 1px solid #e6e9f1; color: #42526d }
     .bar p { margin: 0; flex: 1 1 235px }
-    #controls { margin-inline-start: auto; display: flex; align-items: center; gap: 10px }
-    .action { color: #1558bc; background: #edf4ff; border: none; cursor: pointer }
+    .action { font: 600 14px/1.4 system-ui; padding: 9px 14px; border-radius: 8px; color: #1558bc; background: #edf4ff; border: none; cursor: pointer }
     .action:disabled { opacity: .6; cursor: wait }
     .action:hover { background: #dceaff }
     #editor { font-size: 19px; line-height: 1.7; padding: 30px clamp(22px, 8vw, 92px) 50px; min-height: 310px }
@@ -39,10 +35,9 @@
     pre { white-space: pre-wrap; overflow-wrap: anywhere; color: #24395a; font-size: 13px }
     footer { color: #52617b; font-size: 13px; margin-top: 20px }
     #message { color: #943d73 }
-    [data-wje-popup-portal] .ecp-palette { width: min(320px, calc(96vw - 32px)) }
     @media (max-width: 600px) {
       main { padding-top: 16px }
-      .intro { margin-top: 26px; gap: 18px }
+      h1 { margin-top: 26px }
       .bar { padding: 14px 18px }
       #editor { font-size: 17px; padding: 24px 20px 36px }
     }
@@ -54,17 +49,11 @@
       <span>Editor.js / Live demo</span>
       <a href="https://github.com/lencys/editorjs-color-palette">View on GitHub ↗</a>
     </header>
-    <div class="intro">
-      <h1>Color <span>Palette</span></h1>
-      <nav aria-label="Palette mode">
-        <a id="native" href="./">Native toolbar</a>
-        <a id="external" href="?external">WJ dropdown</a>
-      </nav>
-    </div>
+    <h1>Color <span>Palette</span></h1>
     <section class="paper" aria-label="Interactive editor">
       <div class="bar">
-        <p id="hint">Select any text, then click <b>A</b> in the floating toolbar.</p>
-        <div id="controls"><button type="button" class="action" disabled id="select">Select example</button></div>
+        <p>Select any text, then click <b>A</b> in the floating toolbar.</p>
+        <button type="button" class="action" disabled id="select">Select example</button>
       </div>
       <div id="editor" aria-label="Editable sample"></div>
       <details>
@@ -72,27 +61,24 @@
         <pre id="output"></pre>
       </details>
     </section>
-    <footer><span>Changes stay in this tab. Switching modes resets the sample.</span><a id="reset" href="./">↺ Reset sample</a></footer>
+    <footer><span>Changes stay in this tab.</span><a href="./">↺ Reset sample</a></footer>
     <p id="message" role="alert"></p>
     <noscript>Enable JavaScript to try the editor.</noscript>
   </main>
   <script type="module">
-    const external = new URLSearchParams(location.search).has('external');
-    document.getElementById(external ? 'external' : 'native').setAttribute('aria-current', 'page');
-    document.querySelector('#reset').href = location.href;
     const root = document.querySelector('#editor');
     const select = document.querySelector('#select');
     const details = document.querySelector('details');
     const output = document.querySelector('#output');
     try {
-      const [{ default: EditorJS }, { default: ColorPalette, createPalette }] = await Promise.all([
+      const [{ default: EditorJS }, { default: ColorPalette }] = await Promise.all([
         import('https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2.30.8/dist/editorjs.mjs'),
         import('./index.js')
       ]);
       const editor = new EditorJS({
         holder: root,
         minHeight: 40,
-        tools: { colors: { class: ColorPalette, config: { nativeDropdown: !external } } },
+        tools: { colors: ColorPalette },
         data: { blocks: [
           { type: 'paragraph', data: { text: 'Make a phrase stand out.' } },
           { type: 'paragraph', data: { text: 'Give a word <span style="color: #1558bc;"><b>some color</b></span> or add a <span style="background-color: #baf3db;">soft highlight</span>. Combine both on the same text and try changing just one.' } },
@@ -106,31 +92,6 @@
       }
       await editor.isReady;
       details.addEventListener('toggle', () => { if (details.open) showOutput(); });
-      if (external) {
-        const base = 'https://cdn.jsdelivr.net/npm/wj-elements@0.12.0/dist/';
-        const theme = document.createElement('link');
-        theme.rel = 'stylesheet';
-        theme.href = base + 'light.css';
-        document.head.append(theme);
-        await import(base + 'wje-popup.js');
-        await import(base + 'wje-dropdown.js');
-        await import(base + 'wje-button.js');
-        const dropdown = document.createElement('wje-dropdown');
-        dropdown.setAttribute('placement', 'bottom-end');
-        dropdown.setAttribute('portaled', '');
-        const trigger = document.createElement('wje-button');
-        trigger.slot = 'trigger';
-        trigger.textContent = 'A ▾';
-        trigger.setAttribute('label', 'Text color');
-        trigger.addEventListener('mousedown', event => event.preventDefault());
-        const panel = createPalette({ root, onClose: () => dropdown.onClose() });
-        dropdown.beforeShow = () => { panel.capture(); };
-        dropdown.afterShow = () => panel.focus();
-        dropdown.afterClose = () => panel.clear();
-        dropdown.append(trigger, panel.element);
-        document.querySelector('#controls').append(dropdown);
-        document.querySelector('#hint').textContent = 'Select text and click A ▾ in this bar to open the WJ dropdown.';
-      }
       select.disabled = false;
       select.addEventListener('click', () => {
         const field = [...root.querySelectorAll('.ce-paragraph')].find(el => el.textContent.trim());
