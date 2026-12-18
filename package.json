@@ -1,0 +1,28 @@
+{
+  "name": "editorjs-color-palette",
+  "version": "0.1.0",
+  "description": "Editor.js inline text colors and highlights with contrast previews and optional external controls",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./palette.css": "./palette.css"
+  },
+  "files": [
+    "index.js",
+    "marks.js",
+    "palette.js",
+    "palette.css"
+  ],
+  "scripts": {
+    "test": "playwright test"
+  },
+  "peerDependencies": {
+    "@editorjs/editorjs": "^2.30.8"
+  },
+  "devDependencies": {
+    "@editorjs/editorjs": "2.30.8",
+    "@playwright/test": "1.60.0",
+    "wj-elements": "0.12.0"
+  }
+}

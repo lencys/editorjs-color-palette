@@ -1,0 +1,132 @@
+import { test, expect } from '@playwright/test';
+import { resolve } from 'node:path';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('http://palette.test/**', route => {
+    const name = new URL(route.request().url()).pathname.slice(1);
+    if (!/^[a-zA-Z0-9@_./-]+$/.test(name) || name.includes('..')) return route.abort();
+    return route.fulfill({ path: resolve(name) });
+  });
+  page.on('pageerror', error => { throw error; });
+});
+
+async function select(page, start, end, index = 0) {
+  const field = page.locator('.ce-paragraph').nth(index);
+  await field.click();
+  await field.press('Home');
+  for (let i = 0; i < start; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.down('Shift');
+  for (let i = start; i < end; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.up('Shift');
+  await expect(page.locator('.ce-inline-toolbar [data-item-name="bold"]:visible')).toBeVisible();
+}
+
+for (const external of [false, true]) {
+  test(external ? 'external WJ dropdown' : 'native color menu', async ({ page }) => {
+    await page.goto('http://palette.test/example.html' + (external ? '?external' : ''));
+    const native = page.locator('[data-item-name="colorPalette"]');
+    const panel = page.locator('.ecp-palette:visible');
+    const field = page.locator('.ce-paragraph').first();
+    const open = async () => {
+      await select(page, 9, 13);
+      if (external) {
+        await expect(native).toHaveCount(0);
+        await page.locator('wje-button[slot=trigger]').click();
+      } else {
+        await native.click();
+      }
+      await expect(panel).toBeVisible();
+      await expect(panel.locator('[data-color]')).toHaveCount(40);
+    };
+    await open();
+    await expect(panel.locator('[data-color=""]')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(panel.locator('[data-color="#1558bc"]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(field.locator('span')).toHaveCount(0);
+    await open();
+    await panel.locator('[data-color="#ffffff"]').hover();
+    await expect(panel.getByRole('status')).toContainText('Low');
+    await panel.locator('[data-color="#1558bc"]').click();
+    await expect(field.locator('[style^="color:"]')).toHaveText('word');
+    await open();
+    await expect(panel.locator('[data-color="#1558bc"]')).toHaveAttribute('aria-pressed', 'true');
+    const yellow = panel.locator('[data-palette="backgroundColor"] [data-color="#f8e988"]');
+    await yellow.hover();
+    await expect(panel.getByRole('status')).toContainText('Sufficient');
+    expect((await yellow.boundingBox()).width).toBeGreaterThanOrEqual(22);
+    await panel.screenshot({ path: test.info().outputPath('palette.png') });
+    await yellow.click();
+    await expect(field.locator('[style^="background-color:"]')).toHaveText('word');
+    const data = await page.evaluate(() => window.editor.save());
+    expect(data.blocks[0].data.text).toContain('#1558bc');
+    expect(data.blocks[0].data.text).toContain('#f8e988');
+    await page.evaluate(data => window.editor.render(data), data);
+    await open();
+    await panel.getByRole('button', { name: 'Remove highlight' }).click();
+    await expect(field.locator('[style^="background-color:"]')).toHaveCount(0);
+    await expect(field.locator('[style^="color:"]')).toHaveText('word');
+    await open();
+    await panel.locator('[data-color=""]').focus();
+    await page.keyboard.press('Enter');
+    await expect(field.locator('span')).toHaveCount(0);
+    await expect(field).toHaveText('Select a word or a phrase here.');
+  });
+}
+
+test('partial reset preserves adjacent colors, other markup and safe output', async ({ page }) => {
+  await page.goto('http://palette.test/example.html');
+  await page.waitForFunction(() => window.editor);
+  const result = await page.evaluate(async () => {
+    const { applyColor, default: Tool } = await import('./index.js');
+    const field = document.querySelector('.ce-paragraph');
+    field.innerHTML = '<b><span style="color: #1558bc;"><i>abcdef</i></span></b>';
+    const range = document.createRange();
+    range.setStart(field.querySelector('i').firstChild, 2);
+    range.setEnd(field.querySelector('i').firstChild, 4);
+    applyColor([range], 'textColor', null);
+    const invalid = document.createElement('span');
+    invalid.setAttribute('style', 'color: #123456; position: fixed;');
+    return [field.textContent, [...field.querySelectorAll('span')].map(e => e.textContent),
+      field.querySelector('b').textContent, document.getSelection().toString(), Tool.sanitize.span(invalid)];
+  });
+  expect(result).toEqual(['abcdef', ['ab', 'ef'], 'abcdef', 'cd', false]);
+});
+
+test('external host owns dispatch and receives clipped ranges across blocks', async ({ page }) => {
+  await page.goto('http://palette.test/example.html?external');
+  await page.waitForFunction(() => window.editor);
+  const state = await page.evaluate(async () => {
+    const { createPalette, applyColor } = await import('./index.js');
+    const root = document.querySelector('#editor');
+    const [a, b] = root.querySelectorAll('.ce-paragraph');
+    document.getSelection().setBaseAndExtent(a.firstChild, 9, b.querySelector('b').firstChild, 2);
+    const calls = [];
+    const panel = createPalette({ root, onSelect(action, value, ranges) {
+      calls.push([action, value, ranges.map(r => r.toString())]);
+      applyColor(ranges, action, value);
+    } });
+    panel.capture();
+    document.getSelection().removeAllRanges();
+    panel.element.querySelector('[data-palette="backgroundColor"] [data-color="#f8e988"]').click();
+    return [calls, b.querySelector('b').textContent, b.querySelector('b span').textContent];
+  });
+  expect(state).toEqual([[['backgroundColor', '#f8e988', ['word or a phrase here.', 'Keep bo']]], 'bold', 'bo']);
+});
+
+test('external mode never inserts a native item and rejects stale or outside selections', async ({ page }) => {
+  await page.goto('http://palette.test/example.html?external');
+  await page.waitForFunction(() => window.editor);
+  const result = await page.evaluate(async () => {
+    const { createPalette, default: Tool } = await import('./index.js');
+    const tool = new Tool({ config: { nativeDropdown: false } });
+    const panel = createPalette({ root: document.querySelector('#editor') });
+    const heading = document.querySelector('h1');
+    document.getSelection().selectAllChildren(heading);
+    const captured = panel.capture();
+    panel.element.querySelector('[data-color="#1558bc"]').click();
+    return [tool.render(), captured, heading.childElementCount];
+  });
+  expect(result).toEqual([[], false, 0]);
+});
