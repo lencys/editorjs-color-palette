@@ -1,5 +1,7 @@
 # Editor.js Color Palette
 
+**[Try the live demo →](https://lencys.github.io/editorjs-color-palette/)** · [External WJ dropdown](https://lencys.github.io/editorjs-color-palette/?external) · [Local setup](#try-it-locally)
+
 One inline tool for text color and highlighting. Use the built-in Editor.js menu or mount the same panel in an external dropdown. The plugin has no runtime dependency on a UI framework.
 
 - 30 text choices including the default color, plus 10 highlights
