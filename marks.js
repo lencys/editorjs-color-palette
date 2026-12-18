@@ -2,6 +2,9 @@
 const properties = { textColor: 'color', backgroundColor: 'background-color' };
 const declaration = /^(color|background-color): (#[a-f0-9]{6}(?:[a-f0-9]{2})?);$/i;
 
+// Each palette command restores a new Range, even when editing the same word.
+const previewRanges = new WeakMap();
+
 /**
  * Accepts exactly one supported declaration on a plain span.
  * @param {Element} element Candidate color wrapper.
@@ -151,6 +154,39 @@ function removeLayer(node, property) {
 }
 
 /**
+ * Reveals the applied highlight only for the selection restored by the command.
+ * @param {Text} first First selected text node.
+ * @param {Text} last Last selected text node.
+ * @returns {void}
+ */
+function restoreSelection(first, last) {
+  const doc = first.ownerDocument;
+  const selection = doc.getSelection();
+  selection.setBaseAndExtent(first, 0, last, last.length);
+
+  const editor = first.parentElement.closest('.codex-editor');
+
+  if (!editor || !selection.rangeCount) return;
+
+  const previewing = previewRanges.has(editor);
+  previewRanges.set(editor, selection.getRangeAt(0));
+
+  if (previewing) return;
+
+  editor.setAttribute('data-ecp-preview', '');
+
+  const onSelectionChange = () => {
+    if (selection.rangeCount && !selection.isCollapsed && selection.getRangeAt(0) === previewRanges.get(editor)) return;
+
+    editor.removeAttribute('data-ecp-preview');
+    previewRanges.delete(editor);
+    doc.removeEventListener('selectionchange', onSelectionChange);
+  };
+
+  doc.addEventListener('selectionchange', onSelectionChange);
+}
+
+/**
  * Updates one layer and restores the selection for the next command.
  * @param {Range[]} ranges Saved editable ranges.
  * @param {'textColor'|'backgroundColor'} action Layer to update.
@@ -200,10 +236,7 @@ export function applyColor(ranges, action, hex) {
     fields.add(field);
   }
 
-  const first = parts[0].node;
-  const last = parts.at(-1).node;
-  const selection = first.ownerDocument.getSelection();
-  selection.setBaseAndExtent(first, 0, last, last.length);
+  restoreSelection(parts[0].node, parts.at(-1).node);
 
   for (const field of fields) {
     field?.dispatchEvent(new InputEvent('input', { bubbles: true }));

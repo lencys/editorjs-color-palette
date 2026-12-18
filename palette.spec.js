@@ -187,6 +187,10 @@ test('live demo shows the chosen highlight while the word is still selected', as
   const panel = page.locator('.ecp-palette:visible');
   await select(page, 12, 20, 2);
 
+  const selectionColor = (element) => getComputedStyle(element, '::selection').backgroundColor;
+  const normalSelection = await field.evaluate(selectionColor);
+  expect(normalSelection).not.toBe('rgba(0, 0, 0, 0)');
+
   const trigger = page.locator('[data-item-name="colorPalette"]');
   await expect(trigger).toHaveText('');
   await expect(trigger.getByRole('img', { name: 'Text color' })).toBeVisible();
@@ -222,7 +226,7 @@ test('live demo shows the chosen highlight while the word is still selected', as
   await expect(word).toHaveCSS('color', 'rgb(76, 107, 31)');
   expect(await page.evaluate(() => getSelection().toString())).toBe('swatches');
   await field.screenshot({ path: test.info().outputPath('selected-highlight.png') });
-  expect(await word.evaluate(el => getComputedStyle(el, '::selection').backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  expect(await word.evaluate(selectionColor)).toBe('rgba(0, 0, 0, 0)');
   await expect(page.getByRole('navigation', { name: 'Palette mode' })).toHaveCount(0);
 
   await apply('backgroundColor', '#baf3db');
@@ -231,6 +235,25 @@ test('live demo shows the chosen highlight while the word is still selected', as
 
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+
+  await field.click({ position: { x: 8, y: 8 } });
+  await word.dblclick();
+  expect(await page.evaluate(() => getSelection().toString())).toBe('swatches');
+  await expect.poll(() => word.evaluate(selectionColor)).toBe(normalSelection);
+  await expect(word).toHaveCSS('background-color', 'rgb(186, 243, 219)');
+  await field.screenshot({ path: test.info().outputPath('reselected-highlight.png') });
+
+  await trigger.click();
+  await expect(panel).toBeVisible();
+  expect(await word.evaluate(selectionColor)).toBe(normalSelection);
+
+  await apply('backgroundColor', '#f8e988');
+  expect(await word.evaluate(selectionColor)).toBe('rgba(0, 0, 0, 0)');
+
+  await select(page, 12, 20, 2);
+  await expect.poll(() => word.evaluate(selectionColor)).toBe(normalSelection);
+  await expect(word).toHaveCSS('background-color', 'rgb(248, 233, 136)');
+  expect(await page.evaluate(() => getSelection().toString())).toBe('swatches');
 
   await select(page, 0, 7, 2);
   await expect(panel).toBeHidden();

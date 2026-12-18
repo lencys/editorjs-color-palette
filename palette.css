@@ -64,11 +64,10 @@
 .ce-popover--nested .ce-popover__items:has(.ecp-palette) { max-height: var(--max-height); }
 .ecp-palette { flex-shrink: 0; }
 
-/* Keep the actual highlight visible beneath the Editor.js selection.
-   An underline marks the selected range, including nested formatting. */
+/* Reveal the highlight during a palette edit. New selections use the editor's color. */
 @media (forced-colors: none) {
-  .codex-editor [contenteditable] span[style^="background-color:"]::selection,
-  .codex-editor [contenteditable] span[style^="background-color:"] *::selection {
+  .codex-editor[data-ecp-preview] [contenteditable] span[style^="background-color:"]::selection,
+  .codex-editor[data-ecp-preview] [contenteditable] span[style^="background-color:"] *::selection {
     background-color: transparent;
     color: currentColor;
     text-decoration: underline;
