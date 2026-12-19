@@ -1,7 +1,24 @@
 {
   "name": "editorjs-color-palette",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "license": "MIT",
   "description": "Editor.js inline text colors and highlights with contrast previews and optional external controls",
+  "keywords": [
+    "editorjs",
+    "editorjs-inline-tool",
+    "text-color",
+    "highlight",
+    "color-palette",
+    "contrast"
+  ],
+  "homepage": "https://lencys.github.io/editorjs-color-palette/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lencys/editorjs-color-palette.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lencys/editorjs-color-palette/issues"
+  },
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -15,7 +32,9 @@
     "palette.css"
   ],
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "prettier": "prettier --write \"*.js\" \"*.css\" \"!demo.bundle.*\" index.html example.html",
+    "prettier:check": "prettier --check \"*.js\" \"*.css\" \"!demo.bundle.*\" index.html example.html"
   },
   "peerDependencies": {
     "@editorjs/editorjs": "^2.30.8"
@@ -23,6 +42,21 @@
   "devDependencies": {
     "@editorjs/editorjs": "2.30.8",
     "@playwright/test": "1.60.0",
+    "prettier": "3.3.3",
     "wj-elements": "0.12.0"
+  },
+  "prettier": {
+    "printWidth": 120,
+    "useTabs": false,
+    "tabWidth": 2,
+    "semi": true,
+    "singleQuote": true,
+    "quoteProps": "consistent",
+    "trailingComma": "all",
+    "bracketSpacing": true,
+    "arrowParens": "always",
+    "htmlWhitespaceSensitivity": "ignore",
+    "embeddedLanguageFormatting": "off",
+    "proseWrap": "always"
   }
 }

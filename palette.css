@@ -4,7 +4,9 @@
   padding: 12px;
   box-sizing: border-box;
   gap: 12px;
-  font: 13px/1.5 system-ui, sans-serif;
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
   color: var(--ecp-text, CanvasText);
   background: var(--ecp-surface, Canvas);
   border-radius: 8px;
@@ -46,28 +48,42 @@
   border: 1px solid rgb(0 0 0 / 16%);
 }
 
-.ecp-palette button[aria-pressed=true] { font-weight: bold; }
-.ecp-palette button:disabled { cursor: default; opacity: .5; }
+.ecp-palette button[aria-pressed='true'] {
+  font-weight: bold;
+}
+.ecp-palette button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
 .ecp-palette button:is(:hover, :focus-visible) {
   outline: 2px solid var(--ecp-text, CanvasText);
   outline-offset: 1px;
 }
 
-.ecp-palette [role=status] { font-variant-numeric: tabular-nums; }
-.ecp-palette [data-low=true] { font-weight: bold; color: var(--ecp-warning, #b42318); }
+.ecp-palette [role='status'] {
+  font-variant-numeric: tabular-nums;
+}
+.ecp-palette [data-low='true'] {
+  font-weight: bold;
+  color: var(--ecp-warning, #b42318);
+}
 
 /* Editor.js constrains nested inline menus to the width of ordinary menu entries. */
 .ce-popover--nested:has(.ecp-palette) {
   --width: min(334px, calc(100vw - 16px));
   --max-height: min(75vh, 360px);
 }
-.ce-popover--nested .ce-popover__items:has(.ecp-palette) { max-height: var(--max-height); }
-.ecp-palette { flex-shrink: 0; }
+.ce-popover--nested .ce-popover__items:has(.ecp-palette) {
+  max-height: var(--max-height);
+}
+.ecp-palette {
+  flex-shrink: 0;
+}
 
 /* Reveal the highlight during a palette edit. New selections use the editor's color. */
 @media (forced-colors: none) {
-  .codex-editor[data-ecp-preview] [contenteditable] span[style^="background-color:"]::selection,
-  .codex-editor[data-ecp-preview] [contenteditable] span[style^="background-color:"] *::selection {
+  .codex-editor[data-ecp-preview] [contenteditable] span[style^='background-color:']::selection,
+  .codex-editor[data-ecp-preview] [contenteditable] span[style^='background-color:'] *::selection {
     background-color: transparent;
     color: currentColor;
     text-decoration: underline;

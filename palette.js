@@ -1,13 +1,33 @@
-import { applyColor, runs, selectionRanges } from './marks.js';
+import { applyColor, isHexColor, runs, selectionRanges } from './marks.js';
 
 const pastel = ['#cfe1fd', '#c6edfb', '#baf3db', '#d3f1a7', '#f8e988', '#fce4a6', '#ffd5d2', '#fdd0ec', '#eed7fc'];
-const colors = {
+const columns = 10;
+const defaultColors = {
   textColor: [
-    null, '#1558bc', '#206b80', '#216e4e', '#4c6b1f', '#7f5f01', '#9e4c00', '#ae2e24', '#943d73', '#803fa5',
-    '#7d818a', '#357de8', '#2898bd', '#22a06b', '#6a9a23', '#b38600', '#e06c00', '#c9372c', '#cd519d', '#af59e1',
-    '#ffffff', ...pastel
+    null,
+    '#1558bc',
+    '#206b80',
+    '#216e4e',
+    '#4c6b1f',
+    '#7f5f01',
+    '#9e4c00',
+    '#ae2e24',
+    '#943d73',
+    '#803fa5',
+    '#7d818a',
+    '#357de8',
+    '#2898bd',
+    '#22a06b',
+    '#6a9a23',
+    '#b38600',
+    '#e06c00',
+    '#c9372c',
+    '#cd519d',
+    '#af59e1',
+    '#ffffff',
+    ...pastel,
   ],
-  backgroundColor: ['#dcdfe4', ...pastel]
+  backgroundColor: ['#dcdfe4', ...pastel],
 };
 const english = {
   textColor: 'Text color',
@@ -18,7 +38,7 @@ const english = {
   low: 'Low',
   good: 'Sufficient',
   hues: ['Gray', 'Blue', 'Teal', 'Green', 'Lime', 'Yellow', 'Orange', 'Red', 'Magenta', 'Purple'],
-  white: 'White'
+  white: 'White',
 };
 
 /**
@@ -30,10 +50,13 @@ const english = {
 function composite(hex, under) {
   if (!hex) return under;
 
-  const [red, green, blue, alpha = 255] = hex.slice(1).match(/../g).map((part) => parseInt(part, 16));
+  const [red, green, blue, alpha = 255] = hex
+    .slice(1)
+    .match(/../g)
+    .map((part) => parseInt(part, 16));
 
   return [red, green, blue].map((channel, index) => {
-    return under[index] + (channel - under[index]) * alpha / 255;
+    return under[index] + ((channel - under[index]) * alpha) / 255;
   });
 }
 
@@ -77,7 +100,11 @@ function contrast(pair, action, hex) {
  */
 function samples(ranges) {
   const unique = new Map();
-  const rgb = (color) => color.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const rgb = (color) =>
+    color
+      .match(/[\d.]+/g)
+      .slice(0, 3)
+      .map(Number);
 
   for (const { node, textColor, backgroundColor } of runs(ranges)) {
     const context = node.parentElement.closest('a, code, [contenteditable]') || node.parentElement;
@@ -110,12 +137,17 @@ function samples(ranges) {
  * @param {Function} [options.getRanges] Supplies host-managed ranges.
  * @param {Function} [options.onSelect] Handles an edit instead of applyColor.
  * @param {Function} [options.onClose] Dismisses the host when Escape is pressed.
+ * @param {object} [options.colors] Overrides for the built-in swatches.
+ * @param {(string|null)[]} [options.colors.textColor] HEX or HEX8 colors and optional null for default text.
+ * @param {string[]} [options.colors.backgroundColor] HEX or HEX8 highlights.
  * @param {object} [options.labels] Localized labels.
+ * @throws {TypeError} If a supplied palette is empty or contains an unsupported value.
  * @returns {object} Panel element and selection, focus and keyboard handlers.
  */
-export function createPalette({ root, getRanges, onSelect, onClose, labels } = {}) {
+export function createPalette({ root, getRanges, onSelect, onClose, colors = {}, labels } = {}) {
   const t = { ...english, ...labels };
   const controls = [];
+  const rows = [];
   let ranges = [];
   let pairs = [];
 
@@ -129,7 +161,13 @@ export function createPalette({ root, getRanges, onSelect, onClose, labels } = {
   const status = document.createElement('div');
   status.setAttribute('role', 'status');
 
-  const groups = Object.entries(colors).map(([action, values]) => {
+  const groups = Object.entries(defaultColors).map(([action, defaults]) => {
+    const values = colors[action] === undefined ? defaults : colors[action];
+
+    if (!Array.isArray(values) || !values.length) {
+      throw new TypeError(`colors.${action} must be a non-empty array`);
+    }
+
     const group = document.createElement('div');
     group.dataset.palette = action;
     group.setAttribute('role', 'group');
@@ -138,14 +176,29 @@ export function createPalette({ root, getRanges, onSelect, onClose, labels } = {
     const heading = document.createElement('strong');
     heading.textContent = t[action];
 
-    const buttons = values.map((hex, index) => {
-      const hue = hex === '#ffffff' ? t.white : t.hues[index % 10];
-      const title = hex ? `${hue} ${hex}` : t.reset;
+    const buttons = Array.from(values, (value, index) => {
+      if (!(action === 'textColor' && value === null) && !isHexColor(value)) {
+        throw new TypeError(`Invalid color at colors.${action}[${index}]`);
+      }
+
+      const hex = value?.toLowerCase() ?? null;
+      let title = hex ?? t.reset;
+
+      if (hex && values === defaults) {
+        const hue = hex === '#ffffff' ? t.white : t.hues[index % columns];
+        title = `${hue} ${hex}`;
+      }
+
       const button = htmlOption(action, hex, title, action === 'textColor' ? '' : 'A');
       button.dataset.color = hex || '';
 
       return button;
     });
+
+    // Each group starts on a new grid row, even when the previous row was short.
+    for (let i = 0; i < buttons.length; i += columns) {
+      rows.push(buttons.slice(i, i + columns));
+    }
 
     // APPEND
     group.append(heading, ...buttons);
@@ -295,7 +348,7 @@ export function createPalette({ root, getRanges, onSelect, onClose, labels } = {
 
     if (!target) return;
 
-    const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -10, ArrowDown: 10 };
+    const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
     const key = event.key;
 
     if (!(key in steps) && !['Home', 'End', 'Enter', ' ', 'Escape'].includes(key)) return;
@@ -316,19 +369,23 @@ export function createPalette({ root, getRanges, onSelect, onClose, labels } = {
 
     if (target === remove) return;
 
-    const buttons = controls.slice(0, -1).map(({ button }) => button);
+    const buttons = rows.flat();
     const count = buttons.length;
-    let index;
+    let next;
 
     if (key === 'Home') {
-      index = 0;
+      next = buttons[0];
     } else if (key === 'End') {
-      index = count - 1;
+      next = buttons.at(-1);
+    } else if (key === 'ArrowUp' || key === 'ArrowDown') {
+      const row = rows.findIndex((buttons) => buttons.includes(target));
+      const column = rows[row].indexOf(target);
+      const adjacent = rows[(row + steps[key] + rows.length) % rows.length];
+      next = adjacent[Math.min(column, adjacent.length - 1)];
     } else {
-      index = (buttons.indexOf(target) + steps[key] + count) % count;
+      next = buttons[(buttons.indexOf(target) + steps[key] + count) % count];
     }
 
-    const next = buttons[index];
     next.parentElement.querySelector('[tabindex="0"]').tabIndex = -1;
     next.tabIndex = 0;
     next.focus();

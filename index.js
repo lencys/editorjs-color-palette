@@ -30,7 +30,7 @@ export default class ColorPalette {
    */
   static get sanitize() {
     return {
-      span: (node) => readMark(node) ? { style: true } : false
+      span: (node) => (readMark(node) ? { style: true } : false),
     };
   }
 
@@ -38,7 +38,7 @@ export default class ColorPalette {
    * Keeps configuration local to this editor instance.
    * @param {object} options Editor.js inline tool options.
    * @param {object} options.api Editor instance API.
-   * @param {object} [options.config] Host labels and dropdown preferences.
+   * @param {object} [options.config] Custom colors, labels and dropdown preferences.
    */
   constructor({ api, config = {} }) {
     this.api = api;
@@ -83,6 +83,7 @@ export default class ColorPalette {
 
     const panel = createPalette({
       root,
+      colors: this.config.colors,
       labels: this.config.labels,
       onSelect: (action, hex, ranges) => {
         if (applyColor(ranges, action, hex) && selection.rangeCount) {
@@ -92,7 +93,7 @@ export default class ColorPalette {
       onClose: () => {
         cancelResume();
         this.api.inlineToolbar.close();
-      }
+      },
     });
 
     return {
@@ -108,6 +109,8 @@ export default class ColorPalette {
         onOpen: () => {
           const current = selectionRanges(root);
           panel.capture(current.length ? current : saved);
+          // Editor.js handles Enter and arrows during document capture.
+          window.addEventListener('keydown', panel.keydown, true);
 
           requestAnimationFrame(() => {
             if (panel.element.isConnected) {
@@ -115,8 +118,11 @@ export default class ColorPalette {
             }
           });
         },
-        onClose: panel.clear
-      }
+        onClose: () => {
+          window.removeEventListener('keydown', panel.keydown, true);
+          panel.clear();
+        },
+      },
     };
   }
 }

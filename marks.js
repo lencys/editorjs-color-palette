@@ -6,6 +6,15 @@ const declaration = /^(color|background-color): (#[a-f0-9]{6}(?:[a-f0-9]{2})?);$
 const previewRanges = new WeakMap();
 
 /**
+ * Checks the color formats supported by both swatches and saved marks.
+ * @param {unknown} value Candidate color.
+ * @returns {boolean} Whether the value is a HEX or HEX8 color.
+ */
+export function isHexColor(value) {
+  return typeof value === 'string' && /^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(value);
+}
+
+/**
  * Accepts exactly one supported declaration on a plain span.
  * @param {Element} element Candidate color wrapper.
  * @returns {{property: string, value: string}|null} Normalized mark if recognized.
@@ -101,7 +110,7 @@ export function runs(ranges) {
         start,
         end,
         textColor: marks.color,
-        backgroundColor: marks['background-color']
+        backgroundColor: marks['background-color'],
       });
     }
   }
@@ -195,9 +204,7 @@ function restoreSelection(first, last) {
  * @throws {TypeError} If the action or color is invalid.
  */
 export function applyColor(ranges, action, hex) {
-  const validColor = hex === null || (typeof hex === 'string' && /^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(hex));
-
-  if (!Object.hasOwn(properties, action) || !validColor) {
+  if (!Object.hasOwn(properties, action) || (hex !== null && !isHexColor(hex))) {
     throw new TypeError('Expected a color command and a HEX color or null');
   }
 

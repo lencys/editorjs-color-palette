@@ -72,7 +72,10 @@ for (const external of [false, true]) {
     await open();
     await panel.locator('[data-color="#ffffff"]').hover();
     await expect(panel.getByRole('status')).toContainText('Low');
+    // Editor.js replaces the native panel asynchronously after each edit.
+    const previous = external ? null : await panel.elementHandle();
     await panel.locator('[data-color="#1558bc"]').click();
+    await previous?.waitForElementState('hidden');
     await expect(field.locator('[style^="color:"]')).toHaveText('word');
     await expect(panel.locator('[data-color="#1558bc"]')).toHaveAttribute('aria-pressed', 'true');
 
@@ -91,7 +94,7 @@ for (const external of [false, true]) {
     const data = await page.evaluate(() => window.editor.save());
     expect(data.blocks[0].data.text).toContain('#1558bc');
     expect(data.blocks[0].data.text).toContain('#f8e988');
-    await page.evaluate(data => window.editor.render(data), data);
+    await page.evaluate((data) => window.editor.render(data), data);
 
     await open();
     await panel.getByRole('button', { name: 'Remove highlight' }).click();
@@ -103,7 +106,69 @@ for (const external of [false, true]) {
     await expect(field.locator('span')).toHaveCount(0);
     await expect(field).toHaveText('Select a word or a phrase here.');
   });
+
+  test(`custom palettes in the ${external ? 'external dropdown' : 'native menu'}`, async ({ page }) => {
+    await page.goto('http://palette.test/example.html?custom' + (external ? '&external' : ''));
+    await select(page, 9, 13);
+    await page.locator(external ? 'wje-button[slot=trigger]' : '[data-item-name="colorPalette"]').click();
+
+    const panel = page.locator('.ecp-palette:visible');
+    const field = page.locator('.ce-paragraph').first();
+    const reset = panel.getByRole('button', { name: 'Default' });
+    const blue = panel.getByRole('button', { name: '#0000ff', exact: true });
+    const highlight = panel.getByRole('button', { name: '#ccccff', exact: true });
+    await expect(reset).toBeFocused();
+    expect(await panel.locator('[data-color]').evaluateAll((buttons) => buttons.map((b) => b.dataset.color))).toEqual([
+      '',
+      '#000000',
+      '#ff0000',
+      '#00ff00',
+      '#0000ff',
+      '#ffff00',
+      '#ffcccc',
+      '#ccffcc',
+      '#ccccff',
+    ]);
+
+    await page.keyboard.press('ArrowUp');
+    await expect(panel.locator('[data-color="#ffff00"]')).toBeFocused();
+    const previous = external ? null : await panel.elementHandle();
+    await blue.click();
+    await previous?.waitForElementState('hidden');
+    await expect(blue).toHaveAttribute('aria-pressed', 'true');
+    await expect(blue).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(highlight).toBeFocused();
+    const beforeHighlight = external ? null : await panel.elementHandle();
+    await page.keyboard.press('Enter');
+    await beforeHighlight?.waitForElementState('hidden');
+    await expect(highlight).toHaveAttribute('aria-pressed', 'true');
+    await expect(field.locator('[style="color: #0000ff;"]')).toHaveText('word');
+    await panel.screenshot({ path: test.info().outputPath('custom.png') });
+
+    await reset.click();
+    await expect(field.locator('[style^="color:"]')).toHaveCount(0);
+    await expect(field.locator('[style="background-color: #ccccff;"]')).toHaveText('word');
+  });
 }
+
+test('partial overrides keep the other defaults local to each panel', async ({ page }) => {
+  await page.goto('http://palette.test/example.html');
+  const result = await page.evaluate(async () => {
+    const { createPalette } = await import('./index.js');
+    const text = createPalette({ colors: { textColor: ['#ABCDEF'] } }).element;
+    const highlights = createPalette({ colors: { backgroundColor: ['#80C0FF80'] } }).element;
+    return [
+      text.querySelectorAll('[data-color]').length,
+      text.querySelector('[data-color]').title,
+      text.querySelector('[data-color="#dcdfe4"]').title,
+      highlights.querySelectorAll('[data-color]').length,
+      highlights.querySelector('[data-color="#1558bc"]').title,
+      highlights.querySelector('[data-palette="backgroundColor"] button').title,
+    ];
+  });
+  expect(result).toEqual([11, '#abcdef', 'Gray #dcdfe4', 31, 'Blue #1558bc', '#80c0ff80']);
+});
 
 test('partial reset preserves adjacent colors, other markup and safe output', async ({ page }) => {
   await page.goto('http://palette.test/example.html');
@@ -126,7 +191,7 @@ test('partial reset preserves adjacent colors, other markup and safe output', as
       [...field.querySelectorAll('span')].map((element) => element.textContent),
       field.querySelector('b').textContent,
       document.getSelection().toString(),
-      Tool.sanitize.span(invalid)
+      Tool.sanitize.span(invalid),
     ];
   });
   expect(result).toEqual(['abcdef', ['ab', 'ef'], 'abcdef', 'cd', false]);
@@ -147,7 +212,7 @@ test('external host owns dispatch and receives clipped ranges across blocks', as
       onSelect: (action, value, ranges) => {
         calls.push([action, value, ranges.map((range) => range.toString())]);
         applyColor(ranges, action, value);
-      }
+      },
     });
 
     panel.capture();
@@ -176,12 +241,13 @@ test('external mode never inserts a native item and rejects stale or outside sel
 });
 
 test('live demo shows the chosen highlight while the word is still selected', async ({ page }) => {
-  await page.route('https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2.30.8/dist/editorjs.mjs',
-    (route) => route.fulfill({
+  await page.route('https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2.30.8/dist/editorjs.mjs', (route) =>
+    route.fulfill({
       path: resolve('node_modules/@editorjs/editorjs/dist/editorjs.mjs'),
       contentType: 'text/javascript',
-      headers: { 'Access-Control-Allow-Origin': '*' }
-    }));
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    }),
+  );
   await page.goto('http://palette.test/index.html');
   const field = page.locator('.ce-paragraph').nth(2);
   const panel = page.locator('.ecp-palette:visible');

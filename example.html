@@ -1,59 +1,73 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Editor.js color palette</title>
-<link rel="stylesheet" href="./palette.css">
-<style>
-  body { max-width: 760px; margin: 8vh auto; padding: 0 24px; font: 16px/1.6 system-ui; color: #18181b; background: white; }
-  nav { display: flex; gap: 20px; }
-  #editor { margin-top: 40px; }
-  #controls { min-height: 36px; }
-</style>
-<nav><a href="./example.html">Native toolbar</a><a href="?external">External dropdown</a></nav>
-<h1>Editor.js color palette</h1>
-<p>Select a word and open the color palette with the A button.</p>
-<div id="controls"></div>
-<div id="editor"></div>
-<script type="module">
-  import EditorJS from './node_modules/@editorjs/editorjs/dist/editorjs.mjs';
-  import ColorPalette, { createPalette } from './index.js';
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Editor.js color palette</title>
+  <link rel="stylesheet" href="./palette.css" />
+  <style>
+    body { max-width: 760px; margin: 8vh auto; padding: 0 24px; font: 16px/1.6 system-ui; color: #18181b; background: white; }
+    nav { display: flex; gap: 20px; }
+    #editor { margin-top: 40px; }
+    #controls { min-height: 36px; }
+  </style>
+  <nav>
+    <a href="./example.html">Native toolbar</a>
+    <a href="?external">External dropdown</a>
+  </nav>
+  <h1>Editor.js color palette</h1>
+  <p>Select a word and open the color palette with the A button.</p>
+  <div id="controls"></div>
+  <div id="editor"></div>
+  <script type="module">
+    import EditorJS from './node_modules/@editorjs/editorjs/dist/editorjs.mjs';
+    import ColorPalette, { createPalette } from './index.js';
 
-  const external = new URLSearchParams(location.search).has('external');
-  const root = document.querySelector('#editor');
-  const editor = new EditorJS({
-    holder: root,
-    tools: { colors: { class: ColorPalette, config: { nativeDropdown: !external } } },
-    data: { blocks: [
-      { type: 'paragraph', data: { text: 'Select a word or a phrase here.' } },
-      { type: 'paragraph', data: { text: 'Keep <b>bold</b> and <i>italic</i> formatting.' } }
-    ] }
-  });
-  await editor.isReady;
-  window.editor = editor;
+    const params = new URLSearchParams(location.search);
+    const external = params.has('external');
+    const colors = params.has('custom') ? {
+      textColor: [null, '#000000', '#FF0000', '#00FF00', '#0000FF'],
+      backgroundColor: ['#FFFF00', '#FFCCCC', '#CCFFCC', '#CCCCFF']
+    } : undefined;
+    const root = document.querySelector('#editor');
+    const editor = new EditorJS({
+      holder: root,
+      tools: { colors: { class: ColorPalette, config: { nativeDropdown: !external, colors } } },
+      data: { blocks: [
+        { type: 'paragraph', data: { text: 'Select a word or a phrase here.' } },
+        { type: 'paragraph', data: { text: 'Keep <b>bold</b> and <i>italic</i> formatting.' } }
+      ] }
+    });
+    await editor.isReady;
+    window.editor = editor;
 
-  if (external) {
-    const theme = document.createElement('link');
-    theme.rel = 'stylesheet';
-    theme.href = './node_modules/wj-elements/dist/light.css';
-    document.head.append(theme);
-    await import('./node_modules/wj-elements/dist/wje-popup.js');
-    await import('./node_modules/wj-elements/dist/wje-dropdown.js');
-    await import('./node_modules/wj-elements/dist/wje-button.js');
-    const dropdown = document.createElement('wje-dropdown');
-    dropdown.setAttribute('placement', 'bottom-start');
-    dropdown.setAttribute('portaled', '');
-    const trigger = document.createElement('wje-button');
-    trigger.slot = 'trigger';
-    trigger.textContent = 'A';
-    trigger.setAttribute('label', 'Text color');
-    trigger.addEventListener('mousedown', e => e.preventDefault());
-    const palette = createPalette({ root, onClose: () => dropdown.onClose() });
-    dropdown.beforeShow = () => { palette.capture(); };
-    dropdown.afterShow = () => palette.focus();
-    dropdown.afterClose = () => palette.clear();
-    dropdown.append(trigger, palette.element);
-    document.querySelector('#controls').append(dropdown);
-  }
-</script>
+    if (external) {
+      const theme = document.createElement('link');
+      theme.rel = 'stylesheet';
+      theme.href = './node_modules/wj-elements/dist/light.css';
+      document.head.append(theme);
+      await import('./node_modules/wj-elements/dist/wje-popup.js');
+      await import('./node_modules/wj-elements/dist/wje-dropdown.js');
+      await import('./node_modules/wj-elements/dist/wje-button.js');
+      const dropdown = document.createElement('wje-dropdown');
+      dropdown.setAttribute('placement', 'bottom-start');
+      dropdown.setAttribute('portaled', '');
+      const trigger = document.createElement('wje-button');
+      trigger.slot = 'trigger';
+      trigger.textContent = 'A';
+      trigger.setAttribute('label', 'Text color');
+      trigger.addEventListener('mousedown', e => e.preventDefault());
+      const palette = createPalette({ root, colors, onClose: () => dropdown.onClose() });
+      dropdown.beforeShow = () => { palette.capture(); };
+      dropdown.afterShow = () => {
+        window.addEventListener('keydown', palette.keydown, true);
+        palette.focus();
+      };
+      dropdown.afterClose = () => {
+        window.removeEventListener('keydown', palette.keydown, true);
+        palette.clear();
+      };
+      dropdown.append(trigger, palette.element);
+      document.querySelector('#controls').append(dropdown);
+    }
+  </script>
 </html>
