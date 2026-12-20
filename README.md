@@ -4,6 +4,8 @@
 
 One inline tool for text color and highlighting. Use the built-in Editor.js menu or mount the same panel in an external dropdown. The plugin has no runtime dependency on a UI framework.
 
+![Select text, open the Editor.js color palette, and apply blue text with a yellow highlight](./demo.gif)
+
 - Customizable palettes with 30 text choices and 10 highlights by default
 - One-click changes and independent resets for the two layers
 - Contrast preview on hover and keyboard focus, using the lowest ratio in a mixed selection
